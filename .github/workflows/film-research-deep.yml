@@ -62,7 +62,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
-          python -m pip install -r tools/film-research/requirements.txt
+          python -m pip install --only-binary=av -r tools/film-research/requirements.txt
+          python -m pip check
+          python -c 'import av; print("PyAV", av.__version__, av.library_versions)'
       - name: Install optional cinematic separator
         if: inputs.separation
         continue-on-error: true

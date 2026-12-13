@@ -1,4 +1,5 @@
-av==14.4.0
+--only-binary=av
+av==15.1.0
 numpy==1.26.4
 Pillow==11.2.1
 faster-whisper==1.1.1
