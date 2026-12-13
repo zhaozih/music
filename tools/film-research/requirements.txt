@@ -1,0 +1,6 @@
+av==14.4.0
+numpy==1.26.4
+Pillow==11.2.1
+faster-whisper==1.1.1
+librosa==0.11.0
+soundfile==0.13.1

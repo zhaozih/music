@@ -1,0 +1,78 @@
+name: Film Research — 01 Full Preparation
+on:
+  workflow_dispatch:
+    inputs:
+      video_paths:
+        description: '仓库相对路径；单个路径或JSON字符串数组'
+        required: true
+        type: string
+      fps:
+        description: '基础采样频率（每秒张数）'
+        type: choice
+        options: ['1','2','5']
+        default: '1'
+      asr:
+        description: '中文机器转写模型'
+        type: choice
+        options: ['medium', 'small', 'large-v3', 'none']
+        default: 'medium'
+      separation:
+        description: 'BandIt v2对白/音乐/音效分离（CPU耗时较长）'
+        type: boolean
+        default: true
+      features:
+        description: '计算声音节拍/响度/色度候选'
+        type: boolean
+        default: true
+      retention_days:
+        description: '成果保留天数（1–90）'
+        type: number
+        default: 14
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install core tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install -r tools/film-research/requirements.txt
+      - name: Install optional cinematic separator
+        if: inputs.separation
+        continue-on-error: true
+        run: |
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install 'bandit-infer[audio] @ git+https://github.com/openmirlab/bandit-infer.git@96ea0ec12aeb444f379c2f5145fb8ee58b58cf19'
+      - name: Prepare complete research evidence
+        env:
+          VIDEO_PATHS: ${{ inputs.video_paths }}
+          FPS: ${{ inputs.fps }}
+          ASR: ${{ inputs.asr }}
+          SEPARATION: ${{ inputs.separation }}
+          FEATURES: ${{ inputs.features }}
+        run: |
+          args=()
+          if [[ "$SEPARATION" == true ]]; then args+=(--separation); fi
+          if [[ "$FEATURES" == true ]]; then args+=(--features); fi
+          python tools/film-research/pipeline.py --mode full --paths "$VIDEO_PATHS" --fps "$FPS" --asr "$ASR" "${args[@]}"
+      - name: Upload evidence (also on partial failure)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: film-full-${{ github.run_id }}-${{ github.run_attempt }}
+          path: film-evidence/
+          retention-days: ${{ inputs.retention_days }}
+          compression-level: 0
+          if-no-files-found: warn
